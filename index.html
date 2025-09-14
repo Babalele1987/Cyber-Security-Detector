@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cybercrime Detector</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .message-box {
+            position: fixed;
+            top: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 1rem 2rem;
+            border-radius: 0.5rem;
+            color: #fff;
+            font-weight: 600;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+            z-index: 100;
+        }
+        .message-box.show {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+    <div id="message-container" class="message-box"></div>
+
+    <div class="bg-white rounded-3xl shadow-xl overflow-hidden max-w-4xl w-full p-8 transition-all duration-300 transform scale-100">
+        <div class="text-center mb-6">
+            <h1 class="text-4xl md:text-5xl font-extrabold text-gray-800 mb-2">Cybercrime Detector</h1>
+            <p class="text-gray-500 text-lg">Analyze text for signs of scams and phishing.</p>
+        </div>
+
+        <div class="space-y-6">
+            <div>
+                <label for="text-input" class="block text-gray-700 font-semibold mb-2 text-xl">Paste Text to Analyze:</label>
+                <textarea id="text-input" rows="10" class="w-full p-4 border border-gray-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200 resize-none text-gray-800" placeholder="Paste the suspicious email, message, or text here..."></textarea>
+            </div>
+
+            <div class="flex flex-col sm:flex-row justify-between space-y-4 sm:space-y-0 sm:space-x-4">
+                <button id="analyze-button" class="flex-1 bg-blue-600 text-white font-bold py-3 px-6 rounded-2xl shadow-lg hover:bg-blue-700 transition-all duration-200 transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-blue-500 focus:ring-opacity-50">
+                    Analyze
+                </button>
+                <button id="clear-button" class="flex-1 bg-gray-300 text-gray-800 font-bold py-3 px-6 rounded-2xl shadow-lg hover:bg-gray-400 transition-all duration-200 transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-gray-400 focus:ring-opacity-50">
+                    Clear
+                </button>
+            </div>
+
+            <div id="results-container" class="bg-gray-50 p-6 rounded-2xl border border-gray-200 transition-all duration-300 hidden">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4 flex items-center">
+                    Analysis Results
+                    <svg class="w-6 h-6 ml-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path>
+                    </svg>
+                </h2>
+                <div id="results-content" class="text-gray-700 space-y-3"></div>
+                <div class="mt-6 flex justify-end">
+                    <button id="copy-button" class="bg-blue-600 text-white text-sm font-medium py-2 px-4 rounded-xl shadow-lg hover:bg-blue-700 transition-all duration-200 focus:outline-none focus:ring-4 focus:ring-blue-500 focus:ring-opacity-50">
+                        Copy Report to Clipboard
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Use a function to show a temporary message to the user.
+        function showMessage(text, type = 'success') {
+            const messageBox = document.getElementById('message-container');
+            messageBox.textContent = text;
+            messageBox.style.backgroundColor = type === 'error' ? '#dc2626' : '#10b981';
+            messageBox.classList.add('show');
+            setTimeout(() => {
+                messageBox.classList.remove('show');
+            }, 3000);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const analyzeButton = document.getElementById('analyze-button');
+            const clearButton = document.getElementById('clear-button');
+            const copyButton = document.getElementById('copy-button');
+            const textInput = document.getElementById('text-input');
+            const resultsContainer = document.getElementById('results-container');
+            const resultsContent = document.getElementById('results-content');
+
+            // List of keywords and phrases that are common red flags in scams and phishing
+            const commonRedFlags = [
+                // Urgency and Threats
+                { keyword: "urgent action", risk: "High", description: "Creates a false sense of urgency." },
+                { keyword: "your account will be closed", risk: "High", description: "Threatens a negative consequence." },
+                { keyword: "immediate action required", risk: "High", description: "Pushes you to act without thinking." },
+                { keyword: "verify your account", risk: "High", description: "Often a precursor to a phishing page." },
+                { keyword: "your password has been compromised", risk: "High", description: "Designed to instill fear and panic." },
+                { keyword: "click here to resolve", risk: "High", description: "Directs you to a potentially malicious link." },
+                { keyword: "security alert", risk: "High", description: "Used to justify a request for personal info." },
+                { keyword: "unauthorized activity", risk: "High", description: "Creates fear to bypass rational thought." },
+                { keyword: "BVN NIN", risk: "High", description: "Creates fear to bypass rational thought." },
+                
+
+                // Financial and Personal Information Requests
+                { keyword: "confirm your PIN", risk: "High", description: "Legitimate companies rarely ask for this via email." },
+                { keyword: "credit card details", risk: "High", description: "A classic red flag for information theft." },
+                { keyword: "login credentials", risk: "High", description: "A scammer's primary goal." },
+                { keyword: "social security number", risk: "High", description: "Personal data request from an unknown source." },
+                { keyword: "transfer money", risk: "High", description: "A direct request for financial loss." },
+                { keyword: "payment overdue", risk: "Medium", description: "A common tactic to induce panic and payment." },
+                { keyword: "wire transfer", risk: "High", description: "Irreversible transaction, a high-risk request." },
+
+                // Generic and Suspicious Language
+                { keyword: "dear valued customer", risk: "Medium", description: "Lack of personalization suggests a bulk message." },
+                { keyword: "congratulations you're a winner", risk: "Medium", description: "Offers that are too good to be true." },
+                { keyword: "irresistible offer", risk: "Medium", description: "A lure to get you to click on a link." },
+                { keyword: "kindly", risk: "Low", description: "Common in messages from non-native English speakers." },
+                { keyword: "please find attached", risk: "Medium", description: "Unexpected attachments can contain malware." },
+                { keyword: "update your information", risk: "High", description: "Often leads to a fake website." },
+                { keyword: "job offer", risk: "Medium", description: "Unsolicited job offers often turn out to be scams." },
+
+                // Misleading Links and URLs
+                { keyword: "bit.ly/", risk: "High", description: "Shortened links can hide the true destination." },
+                { keyword: "click here", risk: "High", description: "Generic call to action, often to a malicious link." },
+                { keyword: "login here", risk: "High", description: "Directs to a fake login page." },
+                { keyword: "your order has arrived at our shipping facility", risk: "Low", description: "Used to make you click a link to a fake delivery website." },
+                { keyword: "invoice", risk: "Medium", description: "Unexpected invoices can be a scam." },
+                { keyword: "unpaid invoice", risk: "Medium", description: "Often used in business email compromise scams." }
+            ];
+
+            // Function to find all URLs in the text
+            function findURLs(text) {
+                const urlRegex = /(https?:\/\/[^\s]+)/g;
+                return text.match(urlRegex) || [];
+            }
+
+            // Function to perform the analysis
+            analyzeButton.addEventListener('click', () => {
+                const text = textInput.value;
+                resultsContent.innerHTML = '';
+                resultsContainer.classList.remove('hidden');
+
+                if (text.trim() === "") {
+                    resultsContent.innerHTML = `<p class="text-red-500 font-medium">Please enter some text to analyze.</p>`;
+                    return;
+                }
+
+                const lowercaseText = text.toLowerCase();
+                let hasRisks = false;
+
+                // Check for generic greetings
+                const genericGreetings = ["dear valued customer", "hi there", "hello", "dear user", "dear customer"];
+                const isGeneric = genericGreetings.some(greeting => lowercaseText.startsWith(greeting));
+                if (isGeneric) {
+                    hasRisks = true;
+                    resultsContent.innerHTML += `<div class="p-3 bg-yellow-100 rounded-lg"><span class="font-semibold text-yellow-800">Warning:</span> This message uses a generic greeting. Scammers often don't know your name.</div>`;
+                }
+
+                // Check for spelling and grammar errors (simple check)
+                const spellingErrors = ["congradulations", "unautorized", "immediatly"];
+                const hasSpellingErrors = spellingErrors.some(error => lowercaseText.includes(error));
+                if (hasSpellingErrors) {
+                    hasRisks = true;
+                    resultsContent.innerHTML += `<div class="p-3 bg-yellow-100 rounded-lg"><span class="font-semibold text-yellow-800">Warning:</span> Contains common spelling errors, a sign of phishing.</div>`;
+                }
+
+                // Check for red flag keywords
+                commonRedFlags.forEach(flag => {
+                    if (lowercaseText.includes(flag.keyword)) {
+                        hasRisks = true;
+                        let colorClass = 'bg-yellow-100';
+                        let textColorClass = 'text-yellow-800';
+                        if (flag.risk === 'High') {
+                            colorClass = 'bg-red-100';
+                            textColorClass = 'text-red-800';
+                        } else if (flag.risk === 'Medium') {
+                             colorClass = 'bg-orange-100';
+                             textColorClass = 'text-orange-800';
+                        }
+                        
+                        // Use a span to wrap the keyword for highlighting
+                        const highlightedText = text.replace(new RegExp(flag.keyword, 'gi'), `<span class="font-bold ${textColorClass}">${flag.keyword}</span>`);
+
+                        resultsContent.innerHTML += `
+                            <div class="p-3 ${colorClass} rounded-lg">
+                                <span class="font-semibold ${textColorClass}">${flag.risk} Risk:</span> Found phrase "${flag.keyword}". <br> <span class="text-sm italic">${flag.description}</span>
+                            </div>`;
+                    }
+                });
+
+                // Check for URLs
+                const urls = findURLs(text);
+                if (urls.length > 0) {
+                    hasRisks = true;
+                    const urlList = urls.map(url => `<li><span class="font-mono text-xs text-gray-600">${url}</span></li>`).join('');
+                    resultsContent.innerHTML += `
+                        <div class="p-3 bg-red-100 rounded-lg">
+                            <span class="font-semibold text-red-800">High Risk:</span> This text contains URLs, which can be used to redirect to malicious sites. Be very cautious.
+                            <ul class="list-disc list-inside mt-2 space-y-1">
+                                ${urlList}
+                            </ul>
+                        </div>`;
+                }
+
+                // Overall verdict
+                if (!hasRisks) {
+                    resultsContent.innerHTML = `<div class="p-6 bg-green-100 rounded-lg text-center"><span class="font-semibold text-green-800">No major risks detected.</span> This message appears to be safe based on our analysis, but always use caution.</div>`;
+                }
+            });
+
+            // Function to clear the input and results
+            clearButton.addEventListener('click', () => {
+                textInput.value = '';
+                resultsContent.innerHTML = '';
+                resultsContainer.classList.add('hidden');
+                showMessage('Content cleared.', 'success');
+            });
+
+            // Function to copy the report to the clipboard
+            copyButton.addEventListener('click', () => {
+                const reportText = resultsContent.innerText;
+                if (reportText) {
+                    const tempTextArea = document.createElement('textarea');
+                    tempTextArea.value = reportText;
+                    document.body.appendChild(tempTextArea);
+                    tempTextArea.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(tempTextArea);
+                    showMessage('Report copied to clipboard!', 'success');
+                } else {
+                    showMessage('Nothing to copy.', 'error');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
